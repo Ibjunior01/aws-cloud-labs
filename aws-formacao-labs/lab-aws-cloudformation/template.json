@@ -1,0 +1,50 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Template simples para criacao da primeira Stack no AWS CloudFormation provisionando um bucket S3 seguro.",
+  "Parameters": {
+    "PrefixoBucket": {
+      "Type": "String",
+      "Default": "dio-cloudformation-lab",
+      "Description": "Prefixo para o nome do bucket S3 (use apenas letras minusculas, numeros e hifens)."
+    }
+  },
+  "Resources": {
+    "MeuPrimeiroBucketS3": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "BucketName": {
+          "Fn::Sub": "${PrefixoBucket}-${AWS::AccountId}-${AWS::Region}"
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "Tags": [
+          {
+            "Key": "Projeto",
+            "Value": "DIO-CloudFormation-Lab"
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "NomeDoBucket": {
+      "Description": "Nome gerado para o bucket S3 criado pela Stack",
+      "Value": {
+        "Ref": "MeuPrimeiroBucketS3"
+      }
+    },
+    "ArnDoBucket": {
+      "Description": "ARN do bucket S3 criado",
+      "Value": {
+        "Fn::GetAtt": [
+          "MeuPrimeiroBucketS3",
+          "Arn"
+        ]
+      }
+    }
+  }
+}
