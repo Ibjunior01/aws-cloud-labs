@@ -1,0 +1,126 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Automacao de arquitetura orientada a eventos na AWS com Topico SNS, Fila SQS e Politica de Permissao integrados via CloudFormation.",
+  "Parameters": {
+    "NomeBaseProjeto": {
+      "Type": "String",
+      "Default": "dio-automacao-mensageria",
+      "Description": "Prefixo utilizado para nomear os recursos da pilha (apenas letras minusculas, numeros e hifens)."
+    },
+    "TempoRetencaoSegundos": {
+      "Type": "Number",
+      "Default": 345600,
+      "MinValue": 60,
+      "MaxValue": 1209600,
+      "Description": "Tempo de retencao das mensagens na fila SQS em segundos (padrao: 4 dias)."
+    }
+  },
+  "Resources": {
+    "TopicoNotificacoes": {
+      "Type": "AWS::SNS::Topic",
+      "Properties": {
+        "TopicName": {
+          "Fn::Sub": "${NomeBaseProjeto}-topico"
+        },
+        "Tags": [
+          {
+            "Key": "Projeto",
+            "Value": "DIO-CloudFormation-Automacao"
+          }
+        ]
+      }
+    },
+    "FilaProcessamento": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "QueueName": {
+          "Fn::Sub": "${NomeBaseProjeto}-fila"
+        },
+        "MessageRetentionPeriod": {
+          "Ref": "TempoRetencaoSegundos"
+        },
+        "Tags": [
+          {
+            "Key": "Projeto",
+            "Value": "DIO-CloudFormation-Automacao"
+          }
+        ]
+      }
+    },
+    "PoliticaFilaSQS": {
+      "Type": "AWS::SQS::QueuePolicy",
+      "Properties": {
+        "Queues": [
+          {
+            "Ref": "FilaProcessamento"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "PermitirEnvioDoTopicoSNS",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "sns.amazonaws.com"
+              },
+              "Action": "sqs:SendMessage",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "FilaProcessamento",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Ref": "TopicoNotificacoes"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AssinaturaSNSParaSQS": {
+      "Type": "AWS::SNS::Subscription",
+      "DependsOn": "PoliticaFilaSQS",
+      "Properties": {
+        "Protocol": "sqs",
+        "TopicArn": {
+          "Ref": "TopicoNotificacoes"
+        },
+        "Endpoint": {
+          "Fn::GetAtt": [
+            "FilaProcessamento",
+            "Arn"
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "TopicoSNSArn": {
+      "Description": "ARN do Topico SNS provisionado",
+      "Value": {
+        "Ref": "TopicoNotificacoes"
+      }
+    },
+    "FilaSQSUrl": {
+      "Description": "URL da Fila SQS provisionada",
+      "Value": {
+        "Ref": "FilaProcessamento"
+      }
+    },
+    "FilaSQSArn": {
+      "Description": "ARN da Fila SQS provisionada",
+      "Value": {
+        "Fn::GetAtt": [
+          "FilaProcessamento",
+          "Arn"
+        ]
+      }
+    }
+  }
+}
